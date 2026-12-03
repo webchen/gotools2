@@ -15,7 +15,9 @@ import (
 	"github.com/valyala/fasthttp"
 )
 
-var fasthttpClient = &fasthttp.Client{ReadTimeout: 5 * time.Second}
+// fasthttpClient 不设客户端级读写超时：超时统一由 DoTimeout 的 deadline 决定（见 httpQueryTimeout）。
+// fasthttp 实际读截止取 min(请求超时, ReadTimeout)，这里若写死一个值，会把配置的大超时截断。
+var fasthttpClient = &fasthttp.Client{}
 
 // 超时配置缓存：避免每次外部请求都去读配置（读配置要拿 RWMutex + 拆 key）
 var httpTimeoutNs atomic.Int64
@@ -43,7 +45,7 @@ func httpQueryTimeout() time.Duration {
 }
 
 // postType，2: json 1: form-data （暂时当0处理） 0：x-www-form-urlencoded
-func doHTTP2(method string, urls string, postType int, data map[string]interface{}) string {
+func doHTTP2(method string, urls string, postType int, data map[string]interface{}, timeout time.Duration) string {
 	// 初始化请求与响应
 	req := fasthttp.AcquireRequest()
 	resp := fasthttp.AcquireResponse()
@@ -52,7 +54,6 @@ func doHTTP2(method string, urls string, postType int, data map[string]interface
 		// 用完需要释放资源
 		fasthttp.ReleaseResponse(resp)
 		fasthttp.ReleaseRequest(req)
-		//fasthttpClient.CloseIdleConnections()
 	}()
 	s := ""
 	method = strings.ToUpper(method)
@@ -84,7 +85,7 @@ func doHTTP2(method string, urls string, postType int, data map[string]interface
 		}
 	}
 	req.SetRequestURI(urls)
-	err := fasthttpClient.DoTimeout(req, resp, httpQueryTimeout())
+	err := fasthttpClient.DoTimeout(req, resp, timeout)
 	if err != nil {
 		logData := make(map[string]string)
 		logData["url"] = urls

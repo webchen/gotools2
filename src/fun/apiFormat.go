@@ -55,5 +55,5 @@ func SendReponse(c *gin.Context, err error, data interface{}, msg string) {
 }
 
 func SendErrorResponse(c *gin.Context, errMsg string) {
-	SendReponse(c, fmt.Errorf(errMsg), nil, "")
+	SendReponse(c, fmt.Errorf("%s", errMsg), nil, "")
 }
