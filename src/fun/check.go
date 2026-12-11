@@ -13,10 +13,12 @@ func CheckPhone(phone string) bool {
 	return reg.MatchString(phone)
 }
 
+// emailRegex 邮箱格式：本地部分允许字母数字和 ._%+-，域名部分要求至少一个点，顶级域至少 2 位字母
+var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`)
+
 // 检查email是否合法
 func CheckEmail(email string) bool {
-	matched, _ := regexp.MatchString(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+.[a-zA-Z]{2,}$`, email)
-	return matched
+	return emailRegex.MatchString(email)
 }
 
 // 检查整数
@@ -75,14 +77,13 @@ func Empty(v interface{}) bool {
 }
 
 // StringDefault 取字符串，空值返回默认值 def。
-// 先做 TrimSpace 再判空：纯空白串算空、取默认值；"0" 不算空，原样返回。
+// 判空走 IsEmptyValue（内部已 TrimSpace，纯空白串算空）；"0" 不算空、原样返回。
 // 返回值已去掉首尾空白。
 func StringDefault(s string, def string) string {
-	s = strings.TrimSpace(s)
 	if IsEmptyValue(s) {
 		return def
 	}
-	return s
+	return strings.TrimSpace(s)
 }
 
 // IntPositiveDefault 取正整数，v <= 0 时返回默认值 def。

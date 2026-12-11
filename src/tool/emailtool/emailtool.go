@@ -10,6 +10,10 @@ import (
 	"gopkg.in/gomail.v2"
 )
 
+// SendMail 发送邮件。
+// to 为接收邮箱，多个收件人用 ";" 分隔；name 为发件人显示名称，可为空；
+// subject 为邮件主题；mailType 传 "html" 时按 HTML 正文发送，其余按纯文本发送；
+// files 为附件路径列表，不存在的文件会被跳过。
 func SendMail(to, name, subject, body, mailType string, files []string) error {
 	from := conf.GetConfig("email.from_address", "").(string)
 	host := conf.GetConfig("email.host", "").(string)
@@ -22,9 +26,13 @@ func SendMail(to, name, subject, body, mailType string, files []string) error {
 	}
 
 	m := gomail.NewMessage()
-	m.SetHeader("From", from)
-	m.SetHeader("To", to)
-	m.SetHeader("Subject", name)
+	m.SetAddressHeader("From", from, name)
+	recipients := parseRecipients(to)
+	if len(recipients) == 0 {
+		return fmt.Errorf("收件人为空")
+	}
+	m.SetHeader("To", recipients...)
+	m.SetHeader("Subject", subject)
 	contentType := ""
 	if mailType == "html" {
 		contentType = "Content-Type: text/" + mailType + "; charset=UTF-8"
@@ -48,6 +56,18 @@ func SendMail(to, name, subject, body, mailType string, files []string) error {
 		fmt.Printf("send email result:  %+v\n", err)
 	}
 	return err
+}
+
+// parseRecipients 按 ";" 拆分收件人，并去掉空项
+func parseRecipients(to string) []string {
+	parts := strings.Split(to, ";")
+	addrs := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if addr := strings.TrimSpace(p); addr != "" {
+			addrs = append(addrs, addr)
+		}
+	}
+	return addrs
 }
 
 func fileExists(path string) (bool, error) {
