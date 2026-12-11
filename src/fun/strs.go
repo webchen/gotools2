@@ -63,3 +63,32 @@ func PasswordVerify(hash, password string) bool {
 	err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
 	return err == nil
 }
+
+// MaskString 字符串掩码：保留首尾若干位，中间用 * 替换，星号数量按长度自适应。
+// 例：MaskString("13800138000", 3, 4) == "138****8000"。
+// keepHead、keepTail 为负数时按 0 处理；两者之和达到或超过原串长度时，
+// 整串替换为等长星号，避免"星号数为 0 反而完整暴露"。
+// 按 rune 计数，不会截断中文等多字节字符。
+func MaskString(s string, keepHead, keepTail int) string {
+	if s == "" {
+		return ""
+	}
+	if keepHead < 0 {
+		keepHead = 0
+	}
+	if keepTail < 0 {
+		keepTail = 0
+	}
+	rs := []rune(s)
+	n := len(rs)
+	if keepHead+keepTail >= n {
+		return strings.Repeat("*", n)
+	}
+	return string(rs[:keepHead]) + strings.Repeat("*", n-keepHead-keepTail) + string(rs[n-keepTail:])
+}
+
+// MaskPhone 手机号掩码，保留前 3 后 4 位，如 138****8000。
+// 不做号码合法性校验（要校验用 CheckPhone）；长度不足 7 位时整串替换为等长星号。
+func MaskPhone(phone string) string {
+	return MaskString(phone, 3, 4)
+}
