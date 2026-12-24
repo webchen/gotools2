@@ -46,7 +46,7 @@ func toInit() {
 			if baseConfigData["configType"]["name"] == nil {
 				//log.Println("consul或apollo配置不存在，不更新配置")
 			} else {
-				configType := strings.TrimSpace(strings.ToLower(baseConfigData["configType"]["name"].(string)))
+				configType := strings.TrimSpace(strings.ToLower(cast.ToString(baseConfigData["configType"]["name"])))
 				if configType == "apollo" {
 					initApollo()
 				}
@@ -141,24 +141,30 @@ func loadBaseConfig() {
 }
 
 func initConsul() {
-	if baseConfigData["consul"] == nil {
+	cnf := baseConfigData["consul"]
+	if cnf == nil {
 		return
 	}
-	prefix := baseConfigData["consul"]["folder"].(string)
-	for _, v := range baseConfigData["consul"]["files"].([]any) {
+	prefix := cast.ToString(cnf["folder"])
+	files := cast.ToStringSlice(cnf["files"])
+	if prefix == "" || len(files) == 0 {
+		log.Println("consul config error : folder 或 files 未配置")
+		return
+	}
+	for _, v := range files {
 		if !strings.HasSuffix(prefix, "/") {
 			prefix += "/"
 		}
-		r, _, err := consulClient.KV().Get(prefix+v.(string), nil)
+		r, _, err := consulClient.KV().Get(prefix+v, nil)
 		if err != nil {
 			log.Println("\n", "config ", v, " read from consul error...")
 			continue
 		}
 		if r == nil {
-			log.Println("获取配置[" + v.(string) + "]失败，不更新")
+			log.Println("获取配置[" + v + "]失败，不更新")
 			continue
 		}
-		fileName := dirtool.GetConfigPath() + v.(string) + ".json"
+		fileName := dirtool.GetConfigPath() + v + ".json"
 		err = os.WriteFile(fileName, r.Value, 0666)
 		fmt.Println("write config file : ", fileName, " error : ", err)
 	}
